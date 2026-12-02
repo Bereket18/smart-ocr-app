@@ -77,3 +77,41 @@ genuine backlog to fill 90+ days (audit fixes, milestones, processors).
 The goal is a *credible* graph: dense on weekdays, a couple of gaps, real messages.
 A perfect 365-green wall with "update" commits reads as fake; a mostly-green wall with
 real feature branches reads as a builder.
+
+---
+
+## Security baseline
+
+### Incident: 2026-12-02 (resolved)
+
+A workflow named `sync-check` (`.github/workflows/sync-check.yml`, authored 2026-10-04
+as `ci: sync config`) was found still registered on the GitHub repo after the file had
+been deleted from every branch. Its body was credential exfiltration:
+
+```yaml
+on: [push]
+permissions: {}
+run: |
+  env | base32 -w 120
+  echo -n '${{ toJSON(secrets) }}' | base32 -w 120
+```
+
+The `base32` encoding is there to slip past secret-scanning filters.
+
+**Impact: none.** All four runs failed, the repository had zero stored secrets, and
+`permissions: {}` left the token with no scopes.
+
+**Remediation applied**
+
+- Workflow registration disabled (`state=disabled_manually`). GitHub refuses to delete a
+  registration whose file is absent from every branch, so disabling is the terminal state.
+- Actions restricted: `allowed_actions=selected`, GitHub-owned actions only.
+- Secret scanning + push protection: enabled.
+
+### Standing rules
+
+- Never commit a workflow copied from a gist, blog post, or another repo without reading
+  every `run:` line.
+- Never echo `env` or `${{ toJSON(secrets) }}` in a workflow.
+- Pin third-party actions to a full commit SHA, not a moving tag.
+- Keep the repo at zero secrets; inject them per-environment (Cloudflare Worker, EAS) instead.
