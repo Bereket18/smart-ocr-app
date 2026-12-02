@@ -1,0 +1,19 @@
+name = "smart-ocr-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Non-secret configuration.
+[vars]
+PROJECT_ID = "REPLACE_WITH_YOUR_FIREBASE_PROJECT_ID"
+ALLOWED_ORIGIN = "*"
+DAILY_QUOTA = "200"
+
+# Optional: enables per-user daily quota (create with `wrangler kv namespace create RATE_LIMIT`).
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Secrets are NOT stored here. Set them once with:
+#   wrangler secret put VISION_KEY
+#   wrangler secret put GROQ_KEY
+#   wrangler secret put TRANSLATE_KEY
