@@ -55,3 +55,6 @@ dist/
 *.log
 .app.json
 
+# audit report contains live security findings — keep local unless the remote is private
+docs/INSPECTION_REPORT.md
+
