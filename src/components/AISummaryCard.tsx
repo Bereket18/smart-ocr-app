@@ -36,7 +36,7 @@ export function AISummaryCard({ summary, isLoading, error, onDismiss }: Props) {
         useNativeDriver: true,
       }).start();
     }
-  }, [visible]);
+  }, [visible, slideAnim]);
 
   if (!visible) return null;
 

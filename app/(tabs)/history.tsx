@@ -30,7 +30,7 @@ export default function HistoryScreen() {
       fetchScans();
     }, 1000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [fetchScans]);
 
   async function handleRefresh() {
     setRefreshing(true);

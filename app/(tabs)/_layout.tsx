@@ -1,8 +1,6 @@
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/hooks/useTheme";
-import { Text, TouchableOpacity } from "react-native";
-import { Spacing } from "@/constants/typography";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 

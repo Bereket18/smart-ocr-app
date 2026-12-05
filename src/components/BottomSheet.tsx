@@ -42,7 +42,7 @@ export function BottomSheet({ visible, onClose, options }: Props) {
         useNativeDriver: true,
       }).start();
     }
-  }, [visible]);
+  }, [visible, slideAnim]);
 
   return (
     <Modal

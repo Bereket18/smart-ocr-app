@@ -59,7 +59,7 @@ export default function ResultsScreen() {
     } else if (activeScan) {
       reset();
     }
-  }, [imageUri]);
+  }, [imageUri, activeScan, processImage, reset]);
 
   function getCurrentText(): string {
     return savedText.current || text || activeScan?.editedText || "";

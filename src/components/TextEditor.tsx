@@ -1,11 +1,9 @@
-import { Theme } from "@/constants/colors";
 import { FontSize, Radius, Spacing } from "@/constants/typography";
 import { useTheme } from "@/hooks/useTheme";
 import { countWords } from "@/utils/formatters";
 import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import {
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -175,55 +173,3 @@ export function TextEditor({ initialText, onTextChange }: Props) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  toolbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Theme.surface,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.card,
-    marginBottom: Spacing.sm,
-    gap: Spacing.sm,
-  },
-  toolButton: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.input,
-    backgroundColor: Theme.background,
-  },
-  toolButtonDisabled: {
-    opacity: 0.4,
-  },
-  toolText: {
-    fontSize: FontSize.caption,
-    color: Theme.textSecondary,
-    fontWeight: "600",
-  },
-  toolTextAccent: {
-    color: Theme.accent,
-  },
-  toolTextWarning: {
-    color: Theme.warning,
-  },
-  wordCount: {
-    fontSize: FontSize.caption,
-    color: Theme.textSecondary,
-    marginLeft: "auto",
-  },
-  input: {
-    flex: 1,
-    backgroundColor: Theme.surface,
-    borderRadius: Radius.card,
-    padding: Spacing.lg,
-    fontSize: FontSize.bodyLarge,
-    color: Theme.textPrimary,
-    minHeight: 300,
-    borderWidth: 1,
-    borderColor: Theme.border,
-  },
-});

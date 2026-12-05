@@ -3,11 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import NetInfo from '@react-native-community/netinfo'
 import { Scan } from '../types/index'
 import { useScanStore } from '../store/scanStore'
-import { getCurrentUserId } from '../services/firebase.service'
+import { db, getCurrentUserId, storage } from '../services/firebase.service'
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
-import { db, storage } from '../services/firebase.service'
-
 const PENDING_KEY = 'smartocr_pending_scans'
 
 export async function saveToLocalDB(scan: Scan): Promise<void> {

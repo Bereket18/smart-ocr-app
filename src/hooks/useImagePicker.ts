@@ -1,6 +1,6 @@
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 // import * as FileSystem from 'expo-file-system'
 
 interface UseImagePickerReturn {
@@ -32,11 +32,12 @@ async function compressImage(uri: string): Promise<string> {
   return lastUri
 }
 
+/** Pickers are stable references so screens can safely depend on them. */
 export function useImagePicker(): UseImagePickerReturn {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function pickFromCamera(): Promise<string | null> {
+  const pickFromCamera = useCallback(async (): Promise<string | null> => {
     try {
       setIsLoading(true);
       setError(null);
@@ -65,9 +66,9 @@ export function useImagePicker(): UseImagePickerReturn {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, []);
 
-  async function pickFromGallery(): Promise<string | null> {
+  const pickFromGallery = useCallback(async (): Promise<string | null> => {
   try {
     setIsLoading(true)
     setError(null)
@@ -107,7 +108,7 @@ export function useImagePicker(): UseImagePickerReturn {
   } finally {
     setIsLoading(false)
   }
-}
+}, []);
 
   return { pickFromCamera, pickFromGallery, isLoading, error };
 }

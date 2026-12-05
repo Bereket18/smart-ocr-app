@@ -37,9 +37,9 @@ export function useOCR() {
     }
   }, []);
 
-  function reset() {
+  const reset = useCallback(() => {
     setState(initialState);
-  }
+  }, []);
 
   return { ...state, processImage, reset };
 }

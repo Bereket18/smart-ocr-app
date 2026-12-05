@@ -1,9 +1,8 @@
-import { Theme } from "@/constants/colors";
-import { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, Alert, StyleSheet } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { View, Text, TouchableOpacity, Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { FontSize, Radius, Spacing } from "@/constants/typography";
+import { FontSize, Spacing } from "@/constants/typography";
 import { useImagePicker } from "@/hooks/useImagePicker";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -16,20 +15,20 @@ export default function CameraScreen() {
   const cameraRef = useRef<CameraView>(null);
   const { pickFromGallery, isLoading } = useImagePicker();
 
-  useEffect(() => {
-    if (mode === "gallery") {
-      openGallery();
-    }
-  }, []);
-
-  async function openGallery() {
+  const openGallery = useCallback(async () => {
     const uri = await pickFromGallery();
     if (uri) {
       router.replace({ pathname: "/results", params: { imageUri: uri } });
     } else {
       router.back();
     }
-  }
+  }, [pickFromGallery]);
+
+  useEffect(() => {
+    if (mode === "gallery") {
+      void openGallery();
+    }
+  }, [mode, openGallery]);
 
   function handleClose() {
     router.back();
@@ -51,13 +50,6 @@ export default function CameraScreen() {
       router.push({ pathname: "/results", params: { imageUri: photo.uri } });
     } catch {
       Alert.alert("Error", "Failed to take photo. Please try again.");
-    }
-  }
-
-  async function handleGallery() {
-    const uri = await pickFromGallery();
-    if (uri) {
-      router.push({ pathname: "/results", params: { imageUri: uri } });
     }
   }
 
@@ -341,167 +333,3 @@ export default function CameraScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#000",
-  },
-  camera: {
-    flex: 1,
-  },
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "space-between",
-    paddingTop: Spacing.xl3,
-    paddingBottom: Spacing.xl2,
-    paddingHorizontal: Spacing.lg,
-  },
-  closeButton: {
-    alignSelf: "flex-start",
-    backgroundColor: "rgba(0,0,0,0.5)",
-    borderRadius: 20,
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  closeText: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "bold",
-  },
-  frameContainer: {
-    flex: 1,
-    marginVertical: Spacing.xl,
-    justifyContent: "flex-end",
-    alignItems: "center",
-  },
-  corner: {
-    position: "absolute",
-    width: 30,
-    height: 30,
-    borderColor: Theme.accent,
-    borderWidth: 3,
-  },
-  topLeft: {
-    top: 0,
-    left: 0,
-    borderRightWidth: 0,
-    borderBottomWidth: 0,
-  },
-  topRight: {
-    top: 0,
-    right: 0,
-    borderLeftWidth: 0,
-    borderBottomWidth: 0,
-  },
-  bottomLeft: {
-    bottom: 30,
-    left: 0,
-    borderRightWidth: 0,
-    borderTopWidth: 0,
-  },
-  bottomRight: {
-    bottom: 30,
-    right: 0,
-    borderLeftWidth: 0,
-    borderTopWidth: 0,
-  },
-  frameGuide: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: FontSize.caption,
-    textAlign: "center",
-  },
-  controls: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-  },
-  controlButton: {
-    width: 50,
-    height: 50,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  controlText: {
-    fontSize: 28,
-  },
-  shutterButton: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 3,
-    borderColor: Theme.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  shutterInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#fff",
-  },
-  galleryButton: {
-    alignSelf: "center",
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.xl2,
-    borderRadius: Radius.button,
-    borderWidth: 1.5,
-    borderColor: Theme.accent,
-    backgroundColor: "rgba(6,182,212,0.15)",
-  },
-  galleryText: {
-    color: Theme.accent,
-    fontSize: FontSize.body,
-    fontWeight: "600",
-  },
-  permissionContainer: {
-    flex: 1,
-    backgroundColor: Theme.background,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: Spacing.xl3,
-  },
-  permissionIcon: {
-    fontSize: 64,
-    marginBottom: Spacing.lg,
-  },
-  permissionTitle: {
-    fontSize: FontSize.h1,
-    fontWeight: "bold",
-    color: Theme.textPrimary,
-    marginBottom: Spacing.sm,
-    textAlign: "center",
-  },
-  permissionSubtitle: {
-    fontSize: FontSize.body,
-    color: Theme.textSecondary,
-    textAlign: "center",
-    marginBottom: Spacing.xl2,
-  },
-  permissionButton: {
-    backgroundColor: Theme.accent,
-    borderRadius: 8,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xl2,
-    marginBottom: Spacing.md,
-  },
-  permissionButtonText: {
-    color: Theme.background,
-    fontSize: FontSize.body,
-    fontWeight: "bold",
-  },
-  cancelButton: {
-    paddingVertical: Spacing.sm,
-  },
-  cancelText: {
-    color: Theme.textSecondary,
-    fontSize: FontSize.body,
-  },
-});

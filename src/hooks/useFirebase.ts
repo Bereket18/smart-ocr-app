@@ -12,17 +12,23 @@ import {
   ref,
   uploadBytes,
 } from "firebase/storage";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { db, getCurrentUserId, storage } from "../services/firebase.service";
 import { useScanStore } from "../store/scanStore";
 import { Scan } from "../types/index";
 
+/**
+ * Every returned function is referentially stable (`useCallback` with no deps,
+ * because it only touches module imports and React setters). That is what lets
+ * screens put them in `useEffect` dependency arrays without re-fetching on
+ * every render — an unstable function there would loop forever.
+ */
 export function useFirebase() {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  async function saveScan(scan: Scan): Promise<void> {
+  const saveScan = useCallback(async (scan: Scan): Promise<void> => {
     try {
       setIsUploading(true);
       setError(null);
@@ -86,9 +92,9 @@ export function useFirebase() {
     } finally {
       setIsUploading(false);
     }
-  }
+  }, []);
 
-  async function fetchScans(): Promise<void> {
+  const fetchScans = useCallback(async (): Promise<void> => {
     try {
       setError(null);
       const userId = getCurrentUserId();
@@ -132,9 +138,9 @@ export function useFirebase() {
       console.log("Fetch error:", err.message);
       setError(err.message ?? "FETCH_FAILED");
     }
-  }
+  }, []);
 
-  async function removeScan(scan: Scan): Promise<void> {
+  const removeScan = useCallback(async (scan: Scan): Promise<void> => {
     try {
       setError(null);
       const userId = getCurrentUserId();
@@ -152,7 +158,7 @@ export function useFirebase() {
       console.log("Delete error:", err.message);
       setError(err.message ?? "DELETE_FAILED");
     }
-  }
+  }, []);
 
   return {
     saveScan,
