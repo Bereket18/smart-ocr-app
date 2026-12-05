@@ -15,4 +15,5 @@ quality:
   script:
     - npm ci
     - npx tsc --noEmit
+    - npm test
     - npm run lint

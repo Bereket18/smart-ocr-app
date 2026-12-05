@@ -18,5 +18,7 @@ jobs:
       - run: npm ci
       - name: Typecheck (strict)
         run: npx tsc --noEmit
+      - name: Unit tests
+        run: npm test
       - name: Lint
         run: npm run lint
