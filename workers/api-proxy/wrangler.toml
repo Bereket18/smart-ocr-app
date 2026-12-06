@@ -7,7 +7,16 @@ compatibility_date = "2026-01-01"
 PROJECT_ID = "REPLACE_WITH_DEDICATED_PROJECT_ID"
 # Must be a real origin, never "*". The handler fails closed on "*" or empty.
 ALLOWED_ORIGIN = "REPLACE_WITH_EXPO_WEB_ORIGIN"
+# Per-user daily cap.
 DAILY_QUOTA = "200"
+# Cap across all users, to blunt account farming. Each request performs two KV
+# writes, so keep 2 x this value under the KV free-plan limit of 1,000 writes/day
+# (see README "KV limits and alternatives").
+GLOBAL_DAILY_QUOTA = "400"
+# Set "true" to disable the proxy immediately without a redeploy.
+KILL_SWITCH = "false"
+# Set "true" only once the app sends Firebase email-verification links.
+REQUIRE_VERIFIED_EMAIL = "false"
 
 # Required: per-user daily quota is enforced through this namespace. The handler
 # returns 503 (not unlimited access) if the binding is missing.

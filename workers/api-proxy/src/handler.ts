@@ -13,6 +13,7 @@ const BODY_LIMITS: Record<string, number> = {
 };
 
 type CorsHeaders = Record<string, string>;
+type QuotaOutcome = "ok" | "user" | "global";
 
 function cors(origin: string): CorsHeaders {
   return {
@@ -93,19 +94,39 @@ function summarizeBody(body: string): string | { error: string } {
   });
 }
 
-async function withinQuota(env: Env, uid: string, now: number): Promise<boolean> {
-  // The KV namespace is required; the handler rejects requests without it, so
-  // this never runs as an unbounded (unmetered) path.
+/**
+ * Counts the request against the global day cap and the per-user cap.
+ *
+ * NOTE: KV is eventually consistent, so counters are approximate; the caps are
+ * a cost backstop, not an exact meter. The global counter also blunts account
+ * farming, which per-user quotas alone cannot stop.
+ */
+async function withinQuota(env: Env, uid: string, now: number): Promise<QuotaOutcome> {
   const store = env.RATE_LIMIT!;
-  const limit = Number(env.DAILY_QUOTA ?? "200");
   const day = new Date(now).toISOString().slice(0, 10);
-  const key = `quota:${uid}:${day}`;
+  const userKey = `quota:${uid}:${day}`;
+  const globalKey = `quota:*:${day}`;
 
-  const current = Number((await store.get(key)) ?? "0");
-  if (current >= limit) return false;
+  const perUserLimit = Number(env.DAILY_QUOTA ?? "200");
+  // Defaults keep two KV writes per request under the free plan's 1,000
+  // writes/day. Raise once the counter moves to Durable Objects or Workers Paid.
+  const globalLimit = Number(env.GLOBAL_DAILY_QUOTA ?? "400");
 
-  await store.put(key, String(current + 1), { expirationTtl: 86_400 });
-  return true;
+  const [userRaw, globalRaw] = await Promise.all([
+    store.get(userKey),
+    store.get(globalKey),
+  ]);
+  const userCount = Number(userRaw ?? "0");
+  const globalCount = Number(globalRaw ?? "0");
+
+  if (globalCount >= globalLimit) return "global";
+  if (userCount >= perUserLimit) return "user";
+
+  await Promise.all([
+    store.put(userKey, String(userCount + 1), { expirationTtl: 86_400 }),
+    store.put(globalKey, String(globalCount + 1), { expirationTtl: 86_400 }),
+  ]);
+  return "ok";
 }
 
 /** Creates the Worker request handler with injectable token/fetch/clock deps. */
@@ -117,6 +138,11 @@ export function createHandler(deps: Deps) {
     }
 
     const headers = cors(env.ALLOWED_ORIGIN);
+
+    // Emergency stop: disable the proxy without redeploying secrets.
+    if (env.KILL_SWITCH === "true") {
+      return json({ error: "service_disabled" }, 503, headers);
+    }
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers });
@@ -137,12 +163,20 @@ export function createHandler(deps: Deps) {
     }
 
     const token = bearerToken(request);
-    const uid = token ? await deps.verifyToken(token, env) : null;
-    if (!uid) {
-      return json({ error: "unauthorized" }, 401, headers);
+    const auth = token
+      ? await deps.verifyToken(token, env)
+      : ({ error: "invalid_token" } as const);
+    if ("error" in auth) {
+      return auth.error === "email_not_verified"
+        ? json({ error: "email_not_verified" }, 403, headers)
+        : json({ error: "unauthorized" }, 401, headers);
     }
 
-    if (!(await withinQuota(env, uid, deps.now ? deps.now() : Date.now()))) {
+    const quota = await withinQuota(env, auth.uid, deps.now ? deps.now() : Date.now());
+    if (quota === "global") {
+      return json({ error: "global_capacity_reached" }, 503, headers);
+    }
+    if (quota === "user") {
       return json({ error: "quota_exceeded" }, 429, headers);
     }
 

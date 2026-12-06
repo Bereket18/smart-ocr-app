@@ -45,7 +45,8 @@ function deps(overrides: Partial<Deps> = {}): Deps {
     }),
   );
   return {
-    verifyToken: async (token) => (token === "good" ? "uid-1" : null),
+    verifyToken: async (token) =>
+      token === "good" ? { uid: "uid-1" } : { error: "invalid_token" },
     fetch: fetchMock as unknown as typeof fetch,
     now: () => NOW,
     ...overrides,
@@ -134,7 +135,7 @@ describe("api proxy handler: rejections", () => {
     expect(response.status).toBe(429);
   });
 
-  it("increments the quota counter for allowed calls", async () => {
+  it("increments the per-user and global counters for allowed calls", async () => {
     const kv = fakeKv();
     const handler = createHandler(deps());
 
@@ -145,6 +146,39 @@ describe("api proxy handler: rejections", () => {
 
     expect(response.status).toBe(200);
     expect(kv.map.get("quota:uid-1:2026-12-06")).toBe("1");
+    expect(kv.map.get("quota:*:2026-12-06")).toBe("1");
+  });
+
+  it("enforces the global daily cap across accounts", async () => {
+    const kv = fakeKv({ "quota:*:2026-12-06": "900" });
+    const handler = createHandler(deps());
+
+    const response = await handler(
+      post("/vision", {}),
+      env({ RATE_LIMIT: kv as unknown as KVNamespace, GLOBAL_DAILY_QUOTA: "900" }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "global_capacity_reached" });
+  });
+
+  it("honours the kill switch", async () => {
+    const handler = createHandler(deps());
+    const response = await handler(post("/vision", {}), env({ KILL_SWITCH: "true" }));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "service_disabled" });
+  });
+
+  it("returns 403 for an unverified email when required", async () => {
+    const handler = createHandler(
+      deps({ verifyToken: async () => ({ error: "email_not_verified" }) }),
+    );
+
+    const response = await handler(post("/vision", {}), env({ REQUIRE_VERIFIED_EMAIL: "true" }));
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "email_not_verified" });
   });
 
   it("rejects oversized bodies per route", async () => {

@@ -11,6 +11,7 @@
     "lint": "expo lint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-smart-ocr \"vitest run --config vitest.rules.config.mts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -55,12 +56,15 @@
     "zustand": "^5.0.11"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@types/base-64": "^1.0.2",
     "@types/node": "^25.6.0",
     "@types/react": "~19.1.0",
     "@types/react-native": "^0.72.8",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~10.0.0",
+    "firebase-tools": "^15.38.1",
+    "jose": "^5.10.0",
     "typescript": "~5.9.2",
     "vitest": "^5.1.2"
   },

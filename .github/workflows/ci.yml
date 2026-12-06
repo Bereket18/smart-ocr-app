@@ -13,10 +13,18 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      # The Firestore/Storage emulators are Java programs; firebase-tools 15+
+      # requires Java 21.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - run: npm ci
       - name: Typecheck (strict)
         run: npx tsc --noEmit
-      - name: Unit tests
+      - name: Unit tests (app + worker)
         run: npm test
+      - name: Rules tests (Firestore + Storage emulator)
+        run: npm run test:rules
       - name: Lint
         run: npm run lint
