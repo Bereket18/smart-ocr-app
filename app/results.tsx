@@ -1,8 +1,11 @@
 import { AISummaryCard } from "@/components/AISummaryCard";
 import { BottomSheet } from "@/components/BottomSheet";
+import { MRZCard } from "@/components/MRZCard";
 import { TextEditor } from "@/components/TextEditor";
 import { Theme } from "@/constants/colors";
 import { FontSize, Radius, Spacing } from "@/constants/typography";
+import { parseTd3 } from "@/domains/documents/processors/mrzParser";
+import { isSensitiveScan } from "@/domains/scans/privacy";
 import { useAI } from "@/hooks/useAI";
 import { useExport } from "@/hooks/useExport";
 import { useFirebase } from "@/hooks/useFirebase";
@@ -13,7 +16,7 @@ import { useScanStore } from "@/store/scanStore";
 import { Scan } from "@/types/index";
 import { generateId } from "@/utils/formatters";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -28,7 +31,8 @@ import {
 
 export default function ResultsScreen() {
   const { imageUri } = useLocalSearchParams<{ imageUri?: string }>();
-  const { activeScan } = useScanStore();
+  const activeScan = useScanStore((state) => state.activeScan);
+  const addScan = useScanStore((state) => state.addScan);
   const { status, text, language, error, processImage, reset } = useOCR();
   const { saveScan, isUploading, uploadProgress } = useFirebase();
   const { exportAsTXT, exportAsPDF, shareText, isExporting } = useExport();
@@ -53,6 +57,11 @@ export default function ResultsScreen() {
   const [showLanguages, setShowLanguages] = useState(false);
   const Theme = useTheme();
 
+  const displayText =
+    status === "success" ? text : (activeScan?.editedText ?? "");
+  // Derived locally on every OCR result; nothing is sent anywhere to parse it.
+  const mrz = useMemo(() => parseTd3(displayText), [displayText]);
+
   useEffect(() => {
     if (imageUri) {
       processImage(imageUri);
@@ -63,6 +72,20 @@ export default function ResultsScreen() {
 
   function getCurrentText(): string {
     return savedText.current || text || activeScan?.editedText || "";
+  }
+
+  async function uploadSensitive(scan: Scan) {
+    try {
+      await saveScan(scan, { allowSensitiveImageUpload: true });
+      Alert.alert("Uploaded", "Passport image and details were uploaded.", [
+        { text: "OK", onPress: () => router.push("/history") },
+      ]);
+    } catch {
+      Alert.alert(
+        "Upload failed",
+        "The copy on this device is unchanged. Check your connection and try again.",
+      );
+    }
   }
 
   async function handleSave() {
@@ -85,10 +108,40 @@ export default function ResultsScreen() {
       synced: false,
     };
 
-    await saveScan(newScan);
-    Alert.alert("Saved", "Scan saved to history", [
-      { text: "OK", onPress: () => router.push("/history") },
-    ]);
+    // Passport/ID scans are never uploaded without explicit per-save consent.
+    if (isSensitiveScan(newScan)) {
+      addScan(newScan);
+      Alert.alert(
+        "Passport detected",
+        "Nothing has been uploaded. Passport and ID data stays in this app unless you upload it. Upload the image and extracted details to your account?",
+        [
+          {
+            text: "Not now",
+            style: "cancel",
+            onPress: () => router.push("/history"),
+          },
+          {
+            text: "Upload",
+            onPress: () => {
+              void uploadSensitive(newScan);
+            },
+          },
+        ],
+      );
+      return;
+    }
+
+    try {
+      await saveScan(newScan);
+      Alert.alert("Saved", "Scan saved to history", [
+        { text: "OK", onPress: () => router.push("/history") },
+      ]);
+    } catch {
+      Alert.alert(
+        "Save failed",
+        "Nothing was uploaded. Your scan is still on this screen; check your connection and try again.",
+      );
+    }
   }
 
   const exportOptions = [
@@ -200,9 +253,6 @@ export default function ResultsScreen() {
         </View>
       );
     }
-
-    const displayText =
-      status === "success" ? text : (activeScan?.editedText ?? "");
 
     return (
       <TextEditor
@@ -419,6 +469,7 @@ export default function ResultsScreen() {
             )}
           </View>
         )}
+        {mrz?.valid && <MRZCard result={mrz} />}
         {renderContent()}
       </ScrollView>
 

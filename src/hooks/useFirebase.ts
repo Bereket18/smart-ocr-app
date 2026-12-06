@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { createFirestoreScanRemote } from "@/domains/scans/firestoreRemote";
-import { persistScan } from "@/domains/scans/persist";
+import { persistScan, type PersistScanOptions } from "@/domains/scans/persist";
 import { getCurrentUserId } from "../services/firebase.service";
 import { useScanStore } from "../store/scanStore";
 import { Scan } from "../types/index";
@@ -20,7 +20,10 @@ export function useFirebase() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const saveScan = useCallback(async (scan: Scan): Promise<void> => {
+  const saveScan = useCallback(async (
+    scan: Scan,
+    options?: PersistScanOptions,
+  ): Promise<void> => {
     try {
       setIsUploading(true);
       setError(null);
@@ -29,7 +32,13 @@ export function useFirebase() {
       const userId = getCurrentUserId();
       if (!userId) throw new Error("NOT_AUTHENTICATED");
 
-      const updatedScan = await persistScan(remote, userId, scan, setUploadProgress);
+      const updatedScan = await persistScan(
+        remote,
+        userId,
+        scan,
+        setUploadProgress,
+        options,
+      );
 
       const currentScans = useScanStore.getState().scans;
       const exists = currentScans.find((s) => s.id === updatedScan.id);
@@ -45,9 +54,11 @@ export function useFirebase() {
       } else {
         useScanStore.getState().addScan(updatedScan);
       }
-    } catch (err: any) {
-      console.log("Save error:", err.message);
-      setError(err.message ?? "SAVE_FAILED");
+    } catch (err: unknown) {
+      // Never report success for a failed save: callers must see the failure
+      // (BUG-01). The message is kept out of logs because it can name paths.
+      setError(err instanceof Error ? err.message : "SAVE_FAILED");
+      throw err;
     } finally {
       setIsUploading(false);
     }

@@ -136,7 +136,7 @@ function findTd3Lines(text: string): [string, string] | null {
   return null;
 }
 
-function isoDate(raw: string, kind: "birth" | "expiry", now: Date): string | null {
+export function resolveTd3Date(raw: string, kind: "birth" | "expiry", now: Date): string | null {
   if (!/^\d{6}$/.test(raw)) return null;
   const yy = Number(raw.slice(0, 2));
   const month = Number(raw.slice(2, 4));
@@ -248,8 +248,8 @@ export function parseTd3(text: string, now: Date = new Date()): Td3ParseResult |
 
   if (!valid) return { valid: false, repaired: false, checks, fields: [] };
 
-  const normalizedBirth = isoDate(birthDate.value, "birth", now);
-  const normalizedExpiry = isoDate(expiryDate.value, "expiry", now);
+  const normalizedBirth = resolveTd3Date(birthDate.value, "birth", now);
+  const normalizedExpiry = resolveTd3Date(expiryDate.value, "expiry", now);
   if (!normalizedBirth || !normalizedExpiry) {
     return {
       valid: false,

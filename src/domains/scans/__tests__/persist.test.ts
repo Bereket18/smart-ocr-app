@@ -91,3 +91,76 @@ describe("persistScan", () => {
     await expect(persistScan(remote, "uid-1", scan())).rejects.toThrow("permission-denied");
   });
 });
+
+describe("persistScan sensitive documents", () => {
+  // Synthetic ICAO specimen, never real passport data.
+  const PASSPORT_TEXT = [
+    "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<",
+    "L898902C36UTO7408122F1204159ZE184226B<<<<<10",
+  ].join("\n");
+
+  function passportScan(overrides: Partial<Scan> = {}): Scan {
+    return scan({
+      extractedText: PASSPORT_TEXT,
+      editedText: PASSPORT_TEXT,
+      ...overrides,
+    });
+  }
+
+  it("keeps passport images and fields local by default", async () => {
+    const { remote, uploadImage, putScan } = fakeRemote();
+
+    const saved = await persistScan(remote, "uid-1", passportScan());
+
+    expect(uploadImage).not.toHaveBeenCalled();
+    expect(putScan).not.toHaveBeenCalled();
+    expect(saved.synced).toBe(false);
+    expect(saved.imageUrl).toBe("");
+    expect(saved.extractedText).toContain("L898902C3");
+  });
+
+  it("keeps an already-uploaded scan's remote url when re-saving locally", async () => {
+    const { remote, uploadImage, putScan } = fakeRemote();
+    const url = "https://cdn.example/existing.jpg";
+
+    const saved = await persistScan(
+      remote,
+      "uid-1",
+      passportScan({ imageUrl: url }),
+    );
+
+    expect(uploadImage).not.toHaveBeenCalled();
+    expect(putScan).not.toHaveBeenCalled();
+    expect(saved.imageUrl).toBe(url);
+  });
+
+  it("uploads only after explicit per-save consent", async () => {
+    const { remote, uploadImage, putScan } = fakeRemote();
+
+    const saved = await persistScan(
+      remote,
+      "uid-1",
+      passportScan(),
+      undefined,
+      { allowSensitiveImageUpload: true },
+    );
+
+    expect(uploadImage).toHaveBeenCalledWith("uid-1", "scan-1", "file:///photo.jpg");
+    expect(putScan).toHaveBeenCalledTimes(1);
+    expect(saved.imageUrl).toBe("https://cdn.example/scan-1.jpg");
+    expect(saved.synced).toBe(true);
+  });
+
+  it("treats ID-card text as sensitive too", async () => {
+    const { remote, uploadImage, putScan } = fakeRemote();
+
+    await persistScan(
+      remote,
+      "uid-1",
+      scan({ extractedText: "NATIONAL ID CARD", editedText: "NATIONAL ID CARD" }),
+    );
+
+    expect(uploadImage).not.toHaveBeenCalled();
+    expect(putScan).not.toHaveBeenCalled();
+  });
+});
