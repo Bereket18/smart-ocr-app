@@ -44,7 +44,10 @@ export interface DocumentPage {
   index: number;
   imageUri: string;
   remoteUrl: string | null;
+  /** Current text — i.e. after user edits. */
   text: string;
+  /** Raw OCR output, kept so edits are reversible and never lost. */
+  originalText?: string;
   language: string;
   width?: number;
   height?: number;
@@ -86,6 +89,11 @@ export interface SmartDocument {
   translation: TranslationRecord | null;
   /** Derived deadline/expiry (ISO), used for reminders. */
   expiresAt: string | null;
+  /**
+   * Legacy compatibility: mirrors `Scan.pageCount` while History still renders
+   * scans. Remove once every screen reads documents directly.
+   */
+  pageCount?: number;
   createdAt: string;
   updatedAt: string;
   synced: boolean;

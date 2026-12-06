@@ -1,10 +1,8 @@
-import { collection, getDocs } from "firebase/firestore";
 import { useCallback, useState } from "react";
 
 import { createFirestoreScanRemote } from "@/domains/scans/firestoreRemote";
-import { mergeScans } from "@/domains/scans/merge";
 import { persistScan } from "@/domains/scans/persist";
-import { db, getCurrentUserId } from "../services/firebase.service";
+import { getCurrentUserId } from "../services/firebase.service";
 import { useScanStore } from "../store/scanStore";
 import { Scan } from "../types/index";
 
@@ -55,39 +53,6 @@ export function useFirebase() {
     }
   }, []);
 
-  const fetchScans = useCallback(async (): Promise<void> => {
-    try {
-      setError(null);
-      const userId = getCurrentUserId();
-      if (!userId) return;
-
-      const snapshot = await getDocs(collection(db, "users", userId, "scans"));
-
-      if (snapshot.docs.length === 0) return;
-
-      const fetchedScans: Scan[] = snapshot.docs.map((document) => {
-        const data = document.data();
-        let formattedDate = new Date().toISOString();
-        if (data.createdAt && typeof data.createdAt.toDate === "function") {
-          formattedDate = data.createdAt.toDate().toISOString();
-        }
-        return {
-          ...(data as Scan),
-          id: document.id,
-          createdAt: formattedDate,
-          synced: true,
-        };
-      });
-
-      useScanStore
-        .getState()
-        .setScans(mergeScans(fetchedScans, useScanStore.getState().scans));
-    } catch (err: any) {
-      console.log("Fetch error:", err.message);
-      setError(err.message ?? "FETCH_FAILED");
-    }
-  }, []);
-
   const removeScan = useCallback(async (scan: Scan): Promise<void> => {
     try {
       setError(null);
@@ -104,7 +69,6 @@ export function useFirebase() {
 
   return {
     saveScan,
-    fetchScans,
     removeScan,
     isUploading,
     uploadProgress,

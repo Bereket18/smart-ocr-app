@@ -1,4 +1,5 @@
 import { FontSize, Radius, Spacing } from "@/constants/typography";
+import { useDocumentLibrary } from "@/domains/documents/useDocumentLibrary";
 import { useFirebase } from "@/hooks/useFirebase";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { useTheme } from "@/hooks/useTheme";
@@ -19,7 +20,8 @@ import {
 export default function HistoryScreen() {
   const Theme = useTheme();
   const { scans, setActiveScan } = useScanStore();
-  const { fetchScans, removeScan, error } = useFirebase();
+  const { removeScan, error } = useFirebase();
+  const { refresh } = useDocumentLibrary();
   const { isOnline } = useOfflineSync();
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -27,14 +29,14 @@ export default function HistoryScreen() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchScans();
+      void refresh();
     }, 1000);
     return () => clearTimeout(timer);
-  }, [fetchScans]);
+  }, [refresh]);
 
   async function handleRefresh() {
     setRefreshing(true);
-    await fetchScans();
+    await refresh();
     setRefreshing(false);
   }
 
