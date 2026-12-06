@@ -235,7 +235,11 @@ export default function ResultsScreen() {
               ? "No text found"
               : error === "NO_INTERNET_CONNECTION"
                 ? "No internet connection"
-                : "Something went wrong"}
+                : error === "PROXY_NOT_CONFIGURED"
+                  ? "Server not configured"
+                  : error === "NOT_AUTHENTICATED"
+                    ? "Sign-in required"
+                    : "Something went wrong"}
           </Text>
           <Text
             style={{
@@ -249,7 +253,11 @@ export default function ResultsScreen() {
               ? "Try a clearer photo with better lighting"
               : error === "NO_INTERNET_CONNECTION"
                 ? "Connect to the internet to scan."
-                : "Please try again"}
+                : error === "PROXY_NOT_CONFIGURED"
+                  ? "This build needs EXPO_PUBLIC_API_BASE_URL pointing at the API proxy."
+                  : error === "NOT_AUTHENTICATED"
+                    ? "Sign in again so the API proxy can verify your account."
+                    : "Please try again"}
           </Text>
           <TouchableOpacity
             style={{
