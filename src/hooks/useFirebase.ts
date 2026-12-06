@@ -1,21 +1,15 @@
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  serverTimestamp,
-  setDoc,
-} from "firebase/firestore";
-import {
-  deleteObject,
-  getDownloadURL,
-  ref,
-  uploadBytes,
-} from "firebase/storage";
+import { collection, getDocs } from "firebase/firestore";
 import { useCallback, useState } from "react";
-import { db, getCurrentUserId, storage } from "../services/firebase.service";
+
+import { createFirestoreScanRemote } from "@/domains/scans/firestoreRemote";
+import { mergeScans } from "@/domains/scans/merge";
+import { persistScan } from "@/domains/scans/persist";
+import { db, getCurrentUserId } from "../services/firebase.service";
 import { useScanStore } from "../store/scanStore";
 import { Scan } from "../types/index";
+
+/** Stateless: the remote knows only paths and Firestore, no React. */
+const remote = createFirestoreScanRemote();
 
 /**
  * Every returned function is referentially stable (`useCallback` with no deps,
@@ -37,40 +31,7 @@ export function useFirebase() {
       const userId = getCurrentUserId();
       if (!userId) throw new Error("NOT_AUTHENTICATED");
 
-      let imageUrl = scan.imageUrl;
-
-      if (!imageUrl && scan.imageUri) {
-        const response = await fetch(scan.imageUri);
-        const blob = await response.blob();
-        setUploadProgress(0.3);
-
-        const imageRef = ref(storage, `users/${userId}/scans/${scan.id}.jpg`);
-        await uploadBytes(imageRef, blob);
-        setUploadProgress(0.6);
-
-        imageUrl = await getDownloadURL(imageRef);
-        setUploadProgress(0.8);
-      }
-
-      await setDoc(
-        doc(db, "users", userId, "scans", scan.id),
-        {
-          ...scan,
-          imageUrl: imageUrl ?? "",
-          synced: true,
-          createdAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
-
-      setUploadProgress(1);
-
-      const updatedScan: Scan = {
-        ...scan,
-        imageUrl: imageUrl ?? "",
-        synced: true,
-        createdAt: new Date().toISOString(),
-      };
+      const updatedScan = await persistScan(remote, userId, scan, setUploadProgress);
 
       const currentScans = useScanStore.getState().scans;
       const exists = currentScans.find((s) => s.id === updatedScan.id);
@@ -118,22 +79,9 @@ export function useFirebase() {
         };
       });
 
-      const currentScans = useScanStore.getState().scans;
-      const mergedMap = new Map<string, Scan>();
-
-      fetchedScans.forEach((scan) => mergedMap.set(scan.id, scan));
-      currentScans.forEach((scan) => {
-        if (!mergedMap.has(scan.id)) {
-          mergedMap.set(scan.id, scan);
-        }
-      });
-
-      const merged = Array.from(mergedMap.values()).sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-
-      useScanStore.getState().setScans(merged);
+      useScanStore
+        .getState()
+        .setScans(mergeScans(fetchedScans, useScanStore.getState().scans));
     } catch (err: any) {
       console.log("Fetch error:", err.message);
       setError(err.message ?? "FETCH_FAILED");
@@ -146,13 +94,7 @@ export function useFirebase() {
       const userId = getCurrentUserId();
       if (!userId) throw new Error("NOT_AUTHENTICATED");
 
-      await deleteDoc(doc(db, "users", userId, "scans", scan.id));
-
-      if (scan.imageUrl) {
-        const imageRef = ref(storage, `users/${userId}/scans/${scan.id}.jpg`);
-        await deleteObject(imageRef);
-      }
-
+      await remote.deleteScan(userId, scan);
       useScanStore.getState().deleteScan(scan.id);
     } catch (err: any) {
       console.log("Delete error:", err.message);

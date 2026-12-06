@@ -1,78 +1,58 @@
-import { useEffect, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import NetInfo from '@react-native-community/netinfo'
-import { Scan } from '../types/index'
-import { useScanStore } from '../store/scanStore'
-import { db, getCurrentUserId, storage } from '../services/firebase.service'
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
-const PENDING_KEY = 'smartocr_pending_scans'
+import { useEffect, useState } from 'react'
 
+import { createFirestoreScanRemote } from '@/domains/scans/firestoreRemote'
+import {
+  readPending,
+  removePending,
+  upsertPending,
+  writePending,
+} from '@/domains/scans/pending'
+import { persistScan } from '@/domains/scans/persist'
+import { getCurrentUserId } from '@/services/firebase.service'
+import { useScanStore } from '@/store/scanStore'
+import { Scan } from '@/types/index'
+
+const remote = createFirestoreScanRemote()
+
+/** Queue a scan for sync. Never throws — a failed queue write must not block the user. */
 export async function saveToLocalDB(scan: Scan): Promise<void> {
   try {
-    const existing = await AsyncStorage.getItem(PENDING_KEY)
-    const pending: Scan[] = existing ? JSON.parse(existing) : []
-    const updated = [...pending.filter((s) => s.id !== scan.id), scan]
-    await AsyncStorage.setItem(PENDING_KEY, JSON.stringify(updated))
+    const pending = await readPending(AsyncStorage)
+    await writePending(AsyncStorage, upsertPending(pending, scan))
   } catch (err: any) {
     console.log('Local save error:', err.message)
   }
 }
 
-async function syncPendingScans(): Promise<void> {
+/** Push every queued scan; keep the ones that still fail. Returns what remains. */
+export async function syncPendingScans(): Promise<Scan[]> {
   const userId = getCurrentUserId()
-  if (!userId) return
+  if (!userId) return readPending(AsyncStorage)
 
-  try {
-    const existing = await AsyncStorage.getItem(PENDING_KEY)
-    if (!existing) return
+  let pending = await readPending(AsyncStorage)
+  if (pending.length === 0) return pending
 
-    const pending: Scan[] = JSON.parse(existing)
-    if (pending.length === 0) return
+  for (const scan of pending) {
+    try {
+      await persistScan(remote, userId, scan)
 
-    const remaining: Scan[] = []
-
-    for (const scan of pending) {
-      try {
-        let imageUrl = scan.imageUrl
-
-        if (!imageUrl && scan.imageUri) {
-          const response = await fetch(scan.imageUri)
-          const blob = await response.blob()
-          const imageRef = ref(storage, `users/${userId}/scans/${scan.id}.jpg`)
-          await uploadBytes(imageRef, blob)
-          imageUrl = await getDownloadURL(imageRef)
-        }
-
-        await setDoc(
-          doc(db, 'users', userId, 'scans', scan.id),
-          {
-            ...scan,
-            imageUrl: imageUrl ?? '',
-            synced: true,
-            createdAt: serverTimestamp(),
-          },
-          { merge: true }
+      useScanStore.getState().setScans(
+        useScanStore.getState().scans.map((s) =>
+          s.id === scan.id ? { ...s, synced: true } : s
         )
+      )
 
-        useScanStore.getState().setScans(
-          useScanStore.getState().scans.map((s) =>
-            s.id === scan.id ? { ...s, synced: true } : s
-          )
-        )
-
-        console.log('Synced offline scan:', scan.id)
-      } catch (err: any) {
-        console.log('Failed to sync scan:', scan.id, err.message)
-        remaining.push(scan)
-      }
+      pending = removePending(pending, scan.id)
+      console.log('Synced offline scan:', scan.id)
+    } catch (err: any) {
+      console.log('Failed to sync scan:', scan.id, err.message)
     }
-
-    await AsyncStorage.setItem(PENDING_KEY, JSON.stringify(remaining))
-
-  } catch (err: any) {
-    console.log('Sync error:', err.message)
   }
+
+  await writePending(AsyncStorage, pending)
+  return pending
 }
 
 export function useOfflineSync() {
@@ -81,8 +61,7 @@ export function useOfflineSync() {
 
   async function loadPendingCount() {
     try {
-      const existing = await AsyncStorage.getItem(PENDING_KEY)
-      const pending: Scan[] = existing ? JSON.parse(existing) : []
+      const pending = await readPending(AsyncStorage)
       setPendingCount(pending.length)
     } catch {
       setPendingCount(0)
