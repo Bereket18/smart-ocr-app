@@ -1,6 +1,7 @@
 import { ProcessorRegistry } from "@/core/pipeline/registry";
 import { classifyProcessor } from "./processors/classifyProcessor";
 import { deadlineProcessor } from "./processors/deadlineProcessor";
+import { mrzProcessor } from "./processors/mrzProcessor";
 
 /**
  * Default document pipeline. New capabilities are added here:
@@ -8,5 +9,9 @@ import { deadlineProcessor } from "./processors/deadlineProcessor";
  * `runPipeline` sorts by `order`, so registration order does not matter.
  */
 export function createDocumentPipeline(): ProcessorRegistry {
-  return new ProcessorRegistry().registerAll([classifyProcessor, deadlineProcessor]);
+  return new ProcessorRegistry().registerAll([
+    classifyProcessor,
+    mrzProcessor,
+    deadlineProcessor,
+  ]);
 }
