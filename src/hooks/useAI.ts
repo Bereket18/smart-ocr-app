@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isSensitiveText } from '../domains/scans/privacy'
 import { summarizeText } from '../services/summarize.service'
 
 interface AIState {
@@ -17,6 +18,12 @@ export function useAI() {
   async function summarize(text: string): Promise<void> {
     if (!text.trim()) {
       setState((prev) => ({ ...prev, error: 'No text to summarize' }))
+      return
+    }
+
+    // Passport/ID text must never be sent to Groq.
+    if (isSensitiveText(text)) {
+      setState({ summary: null, isLoading: false, error: 'SENSITIVE_BLOCKED' })
       return
     }
 

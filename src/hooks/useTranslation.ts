@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isSensitiveText } from '../domains/scans/privacy'
 import { translateText } from '../services/translate.service'
 
 interface TranslationState {
@@ -35,6 +36,17 @@ export function useTranslation() {
   async function translate(text: string, targetLanguage: string): Promise<void> {
     if (!text.trim()) {
       setState((prev) => ({ ...prev, error: 'No text to translate' }))
+      return
+    }
+
+    // Passport/ID text must never be sent to Google Translate.
+    if (isSensitiveText(text)) {
+      setState({
+        translation: null,
+        isLoading: false,
+        error: 'SENSITIVE_BLOCKED',
+        targetLanguage,
+      })
       return
     }
 

@@ -5,7 +5,7 @@ import { TextEditor } from "@/components/TextEditor";
 import { Theme } from "@/constants/colors";
 import { FontSize, Radius, Spacing } from "@/constants/typography";
 import { parseTd3 } from "@/domains/documents/processors/mrzParser";
-import { isSensitiveScan } from "@/domains/scans/privacy";
+import { isSensitiveScan, isSensitiveText } from "@/domains/scans/privacy";
 import { useAI } from "@/hooks/useAI";
 import { useExport } from "@/hooks/useExport";
 import { useFirebase } from "@/hooks/useFirebase";
@@ -61,6 +61,26 @@ export default function ResultsScreen() {
     status === "success" ? text : (activeScan?.editedText ?? "");
   // Derived locally on every OCR result; nothing is sent anywhere to parse it.
   const mrz = useMemo(() => parseTd3(displayText), [displayText]);
+  // Passport/ID text is blocked from AI and translation (never sent to Groq/Google).
+  const sensitive = useMemo(() => isSensitiveText(displayText), [displayText]);
+
+  function explainSensitiveBlock() {
+    Alert.alert(
+      "Blocked for privacy",
+      "This looks like a passport or ID. Its text is not sent to AI or translation services.",
+      [{ text: "OK" }],
+    );
+  }
+
+  const aiErrorText =
+    aiError === "SENSITIVE_BLOCKED"
+      ? "Blocked: passport/ID text is not sent to AI."
+      : aiError;
+
+  const translateErrorText =
+    translateError === "SENSITIVE_BLOCKED"
+      ? "Blocked: passport/ID text is not sent to translation."
+      : translateError;
 
   useEffect(() => {
     if (imageUri) {
@@ -324,7 +344,9 @@ export default function ResultsScreen() {
                 borderWidth: 1,
                 borderColor: Theme.aiPurple,
               }}
-              onPress={() => summarize(getCurrentText())}
+              onPress={() =>
+                sensitive ? explainSensitiveBlock() : summarize(getCurrentText())
+              }
               disabled={aiLoading}
             >
               <Text
@@ -347,7 +369,9 @@ export default function ResultsScreen() {
                 borderWidth: 1,
                 borderColor: Theme.border,
               }}
-              onPress={() => setShowLanguages(true)}
+              onPress={() =>
+                sensitive ? explainSensitiveBlock() : setShowLanguages(true)
+              }
               disabled={translateLoading}
             >
               <Text style={styles.iconButtonText}>
@@ -404,7 +428,7 @@ export default function ResultsScreen() {
         <AISummaryCard
           summary={summary}
           isLoading={aiLoading}
-          error={aiError}
+          error={aiErrorText}
           onDismiss={clearSummary}
         />
 
@@ -451,9 +475,9 @@ export default function ResultsScreen() {
             {translateLoading && (
               <ActivityIndicator color={Theme.accent} size="small" />
             )}
-            {translateError && (
+            {translateErrorText && (
               <Text style={{ fontSize: FontSize.body, color: Theme.error }}>
-                ⚠️ {translateError}
+                ⚠️ {translateErrorText}
               </Text>
             )}
             {translation && (
@@ -486,7 +510,10 @@ export default function ResultsScreen() {
           icon: "🌐",
           label: lang.label,
           description: `Translate to ${lang.label}`,
-          onPress: () => translate(getCurrentText(), lang.code),
+          onPress: () =>
+            sensitive
+              ? explainSensitiveBlock()
+              : translate(getCurrentText(), lang.code),
         }))}
       />
     </KeyboardAvoidingView>

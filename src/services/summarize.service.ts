@@ -1,30 +1,13 @@
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const API_KEY = process.env.EXPO_PUBLIC_GROQ_KEY;
+import { proxyPost } from "./apiProxy";
 
+/**
+ * Summarization goes through the API proxy, which holds the Groq key. The
+ * Worker builds the model prompt from `{ text }` and forwards Groq's response.
+ */
 export async function summarizeText(text: string): Promise<string> {
-  if (!API_KEY) throw new Error("GROQ_KEY_MISSING");
-
-  const response = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
-      max_tokens: 600,
-      messages: [
-        {
-          role: "user",
-          content: `You are a document assistant. Summarize the following scanned text in 5 to 10 clear bullet points. Be concise. Start each point with •\n\n${text}`,
-        },
-      ],
-    }),
-  });
+  const response = await proxyPost("/summarize", { text });
 
   if (!response.ok) {
-    const errorData = await response.json();
-    console.log("Groq error:", JSON.stringify(errorData));
     throw new Error(`GROQ_ERROR: ${response.status}`);
   }
 

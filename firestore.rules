@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Smart OCR Firestore rules.
+//
+// Every document lives under users/{uid}/... where uid is the Firebase Auth UID.
+// `request.auth != null` alone is NOT isolation: any account anyone registers
+// could read everyone's data. The path segment must equal the caller's uid.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

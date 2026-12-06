@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { View, ActivityIndicator } from "react-native";
+import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Colors } from "@/constants/colors";
 import { auth } from "@/services/firebase.service";
 import { useScanStore } from "@/store/scanStore";
@@ -59,6 +60,7 @@ export default function RootLayout() {
         />
         <Stack.Screen name="results" options={{ title: "Results" }} />
       </Stack>
+      <PrivacyNotice />
     </>
   );
 }

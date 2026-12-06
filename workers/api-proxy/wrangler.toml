@@ -4,14 +4,17 @@ compatibility_date = "2026-01-01"
 
 # Non-secret configuration.
 [vars]
-PROJECT_ID = "REPLACE_WITH_YOUR_FIREBASE_PROJECT_ID"
-ALLOWED_ORIGIN = "*"
+PROJECT_ID = "REPLACE_WITH_DEDICATED_PROJECT_ID"
+# Must be a real origin, never "*". The handler fails closed on "*" or empty.
+ALLOWED_ORIGIN = "REPLACE_WITH_EXPO_WEB_ORIGIN"
 DAILY_QUOTA = "200"
 
-# Optional: enables per-user daily quota (create with `wrangler kv namespace create RATE_LIMIT`).
-# [[kv_namespaces]]
-# binding = "RATE_LIMIT"
-# id = "REPLACE_WITH_KV_NAMESPACE_ID"
+# Required: per-user daily quota is enforced through this namespace. The handler
+# returns 503 (not unlimited access) if the binding is missing.
+#   create: wrangler kv namespace create RATE_LIMIT
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
 
 # Secrets are NOT stored here. Set them once with:
 #   wrangler secret put VISION_KEY

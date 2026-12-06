@@ -173,12 +173,21 @@ Scan the QR code with Expo Go on your phone.
 
 ---
 
-## 🔐 Security
+## 🔐 Security status
 
-- All API keys stored in `.env` — never committed to Git
-- Firebase Security Rules restrict data access per authenticated user
-- Images compressed before upload — max ~300KB
-- Anonymous users cannot access other users' data
+Hardening is in progress; the app is not demo-safe for bank/government use yet.
+
+- Billable keys (Vision / Groq / Translate) live only in the `workers/api-proxy`
+  Cloudflare Worker. The app calls it with a Firebase ID token
+  (`EXPO_PUBLIC_API_BASE_URL`); no provider key ships in the bundle (SEC‑01).
+  Until the Worker is deployed, OCR/AI/translation intentionally do not run.
+- Per-UID Firestore and Storage rules are in `firestore.rules` / `storage.rules`
+  and are applied with `firebase deploy --only firestore:rules,storage` (SEC‑02).
+- Passport/ID (and cheque/bank-statement) scans stay on the device and are never
+  uploaded without an explicit per-save confirmation; AI and translation are
+  blocked for them. A first-run notice discloses that photos go to Google Vision
+  for OCR.
+- `.env` is gitignored and has never been committed to Git.
 
 ---
 

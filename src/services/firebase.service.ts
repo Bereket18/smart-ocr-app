@@ -21,10 +21,9 @@ const app = initializeApp(firebaseConfig)
 
 export const auth = getAuth(app)
 export const db = getFirestore(app)
-export const storage = getStorage(
-  app,
-  'gs://netflix-replica-02.firebasestorage.app'
-)
+// SEC-02: no hardcoded bucket. Storage follows the configured project instead
+// of a bucket that belongs to a different app.
+export const storage = getStorage(app)
 
 export async function registerUser(
   email: string,
@@ -48,4 +47,12 @@ export async function logoutUser(): Promise<void> {
 
 export function getCurrentUserId(): string | null {
   return auth.currentUser?.uid ?? null
+}
+
+/**
+ * Fresh Firebase ID token for calling the API proxy. The Worker verifies this
+ * token with Google's JWKS, so it must never be cached beyond its short life.
+ */
+export async function getAuthToken(): Promise<string | null> {
+  return auth.currentUser ? await auth.currentUser.getIdToken() : null
 }
