@@ -25,6 +25,25 @@ verification (airlines, hotels, banks). Three decisive bets:
 (2) `OcrProvider` abstraction with an on‑device ML Kit provider, (3) barcode/boarding‑pass
 reading with ML Kit. Those three unlock the airport story.
 
+### Decisions locked (2026‑12‑07)
+
+- **Beachhead:** travel‑agency + **Airport Mode** (passport + boarding pass + name/expiry checks).
+  The consumer vault/reminders are supporting, not the lead.
+- **Distribution/tech:** move to an **EAS development build now** (ML Kit, later NFC). Expo Go is
+  for quick UI checks only.
+- **Cost ceiling:** **strictly $0** — every choice must fit free tiers; no paid path until this
+  decision is revisited.
+
+### Airport Mode — the first vertical slice (Phase 1)
+
+Deterministic, offline, no LLM, no network:
+
+1. `parseBcbp` — IATA BCBP (M1) barcode payload → passenger name, route, flight, Julian date, seat.
+2. `verifyTravelDocuments` — MRZ validity + passport expiry vs travel date + passenger‑name match.
+3. `boardingPassProcessor` registered in the pipeline → `boarding_pass.*` fields.
+4. Airport screen: scan passport + boarding pass → green/amber/red card with reasons.
+5. (Later, native) ML Kit barcode scan of the PDF417/QR → the same `parseBcbp` input.
+
 ---
 
 ## 1. Positioning & wedge
