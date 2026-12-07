@@ -11,7 +11,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createVerifyToken } from "../auth";
 import type { Env } from "../types";
 
-const NOW = Math.floor(Date.parse("2026-12-06T12:00:00Z") / 1000);
+// Anchor to the real clock: `exp` is validated against it, so a hardcoded
+// future date silently becomes "expired" as the calendar moves on.
+const NOW = Math.floor(Date.now() / 1000);
 const PROJECT_ID = "proj-1";
 const ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 
@@ -98,9 +100,7 @@ describe("createVerifyToken", () => {
   });
 
   it("rejects an expired token", async () => {
-    // Expiry is checked against the real clock, so anchor it to `Date.now()`.
-    const expiredAt = Math.floor(Date.now() / 1000) - 60;
-    await expect(verify(await mint({ exp: expiredAt }), env())).resolves.toEqual({
+    await expect(verify(await mint({ exp: NOW - 60 }), env())).resolves.toEqual({
       error: "invalid_token",
     });
   });

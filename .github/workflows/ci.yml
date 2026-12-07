@@ -11,7 +11,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Vitest 5's reporter uses Map.groupBy (Node >= 22).
+          node-version: 22
           cache: npm
       # The Firestore/Storage emulators are Java programs; firebase-tools 15+
       # requires Java 21.
