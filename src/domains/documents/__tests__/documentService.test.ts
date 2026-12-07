@@ -51,8 +51,13 @@ describe("DocumentService.ingest", () => {
     });
 
     expect(result.failed).toEqual([]);
-    // MRZ processor is registered but opts out after classifier identifies invoice.
-    expect(result.applied).toEqual(["classifier", "deadline-extractor"]);
+    // MRZ opts out after the classifier identifies an invoice; boarding-pass runs
+    // (any text) but finds no barcode. deadline-extractor then wins its match.
+    expect(result.applied).toEqual([
+      "classifier",
+      "boarding-pass",
+      "deadline-extractor",
+    ]);
     expect(result.document.type).toBe("invoice");
     expect(result.document.expiresAt).toBe("2099-01-15");
     expect(result.document.status).toBe("ready");

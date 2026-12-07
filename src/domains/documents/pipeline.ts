@@ -1,4 +1,5 @@
 import { ProcessorRegistry } from "@/core/pipeline/registry";
+import { boardingPassProcessor } from "./processors/boardingPassProcessor";
 import { classifyProcessor } from "./processors/classifyProcessor";
 import { deadlineProcessor } from "./processors/deadlineProcessor";
 import { mrzProcessor } from "./processors/mrzProcessor";
@@ -12,6 +13,7 @@ export function createDocumentPipeline(): ProcessorRegistry {
   return new ProcessorRegistry().registerAll([
     classifyProcessor,
     mrzProcessor,
+    boardingPassProcessor,
     deadlineProcessor,
   ]);
 }

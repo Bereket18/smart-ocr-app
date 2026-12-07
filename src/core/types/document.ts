@@ -16,6 +16,7 @@ export type DocumentType =
   | "lease"
   | "contract"
   | "bank_statement"
+  | "boarding_pass"
   | "form";
 
 export type DocumentStatus = "draft" | "processing" | "ready" | "failed";
