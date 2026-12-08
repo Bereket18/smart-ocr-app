@@ -53,6 +53,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="airport"
+        options={{
+          title: "Airport Mode",
+          tabBarLabel: "Airport",
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon name="airplane-outline" color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="settings"
         options={{
           title: "Settings",
