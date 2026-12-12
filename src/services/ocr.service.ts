@@ -1,80 +1,66 @@
 import NetInfo from "@react-native-community/netinfo";
 
+import { getOcrProviderPreference } from "@/core/config/env";
+
 import { OCRResult } from "../types/index";
-import { proxyPost } from "./apiProxy";
+import { createMlKitProvider, isMlKitAvailable } from "./ocrProviders/mlkit";
+import { selectOcrProviderId } from "./ocrProviders/select";
+import {
+  OcrProviderUnavailableError,
+  type OcrProvider,
+} from "./ocrProviders/types";
+import { createVisionProvider } from "./ocrProviders/vision";
 
 /**
- * OCR now runs through the API proxy (Cloudflare Worker), which holds the
- * Vision key and verifies the Firebase ID token. There is no client-side key.
+ * Text recognition, on-device first.
+ *
+ * `auto` (the default) reads with ML Kit whenever the build contains the native
+ * module, so a passport photo is processed on the phone and never uploaded.
+ * Builds without it fall back to the Worker proxy - the only path that needs
+ * network. Which engine runs is decided by the pure `selectOcrProviderId`, and
+ * both engines are injectable so this can be tested without a device.
  */
-async function imageToBase64(uri: string): Promise<string> {
-  const response = await fetch(uri);
-  const blob = await response.blob();
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64 = (reader.result as string).split(",")[1];
-      resolve(base64);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
+export interface OcrDeps {
+  /** Overrides the connectivity check (tests). */
+  offline?: boolean;
+  /** Overrides the native-module probe (tests). */
+  mlkitAvailable?: boolean;
+  /** Overrides the on-device engine (tests). */
+  mlkit?: OcrProvider;
+  /** Overrides the cloud engine (tests). */
+  vision?: OcrProvider;
 }
 
-async function recognizeWithProxy(imageUri: string): Promise<OCRResult> {
-  const base64 = await imageToBase64(imageUri);
+export async function recognizeText(
+  imageUri: string,
+  deps: OcrDeps = {},
+): Promise<OCRResult> {
+  const offline =
+    deps.offline ?? (await NetInfo.fetch()).isConnected === false;
+  const mlkitAvailable = deps.mlkitAvailable ?? isMlKitAvailable();
 
-  const response = await proxyPost("/vision", {
-    requests: [
-      {
-        image: { content: base64 },
-        features: [{ type: "DOCUMENT_TEXT_DETECTION", maxResults: 1 }],
-      },
-    ],
+  const providerId = selectOcrProviderId({
+    preference: getOcrProviderPreference(),
+    mlkitAvailable,
   });
 
-  if (!response.ok) {
-    throw new Error(`VISION_ERROR: ${response.status}`);
+  // The cloud path is the only one that needs a connection; say so up front
+  // instead of failing inside fetch.
+  if (providerId === "vision" && offline) {
+    throw new Error("NO_INTERNET_CONNECTION");
   }
 
-  const data = await response.json();
-  const annotation = data.responses?.[0]?.fullTextAnnotation;
+  const provider =
+    providerId === "mlkit"
+      ? (deps.mlkit ?? createMlKitProvider())
+      : (deps.vision ?? createVisionProvider());
 
-  if (!annotation || !annotation.text) {
-    throw new Error("NO_TEXT_DETECTED");
-  }
-
-  const pages = annotation.pages ?? [];
-  const language =
-    pages[0]?.property?.detectedLanguages?.[0]?.languageCode ?? "und";
-
-  const cleanedText = annotation.text
-    .replace(/([a-z,])\n([a-z])/g, "$1 $2")
-    .replace(/([a-zA-Z])-\n([a-zA-Z])/g, "$1$2")
-    .trim();
-
-  return {
-    text: cleanedText,
-    language,
-  };
-}
-
-async function recognizeWithMLKit(imageUri: string): Promise<OCRResult> {
-  throw new Error("ML_KIT_UNAVAILABLE");
-}
-
-export async function recognizeText(imageUri: string): Promise<OCRResult> {
-  const network = await NetInfo.fetch();
-  const isOffline = network.isConnected === false;
-
-  if (isOffline) {
-    try {
-      return await recognizeWithMLKit(imageUri);
-    } catch {
-      throw new Error("NO_INTERNET_CONNECTION");
+  try {
+    return await provider.recognize(imageUri);
+  } catch (error) {
+    if (error instanceof OcrProviderUnavailableError) {
+      throw new Error("ML_KIT_UNAVAILABLE");
     }
+    throw error;
   }
-
-  return await recognizeWithProxy(imageUri);
 }

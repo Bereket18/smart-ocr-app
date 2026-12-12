@@ -144,7 +144,20 @@ EXPO_PUBLIC_FIREBASE_APP_ID=your_app_id
 npx expo start
 ```
 
-Scan the QR code with Expo Go on your phone.
+Scan the QR code with Expo Go on your phone. Expo Go is fine for UI work, but it
+has no on-device OCR.
+
+### OCR engine
+
+`EXPO_PUBLIC_OCR_PROVIDER` chooses the reader: `auto` (default), `mlkit`, `vision`.
+
+- **`auto`** reads on the phone with ML Kit whenever the build contains the native
+  module, so the image is never uploaded; builds without it fall back to the
+  Worker proxy (`EXPO_PUBLIC_API_BASE_URL`).
+- On-device OCR needs a **development build**:
+  `npx eas build --profile development --platform android`.
+- **`vision`** forces the cloud path, **`mlkit`** forces on-device and fails
+  loudly when the build lacks the module rather than uploading the image.
 
 ---
 

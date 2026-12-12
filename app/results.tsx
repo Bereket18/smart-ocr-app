@@ -239,7 +239,9 @@ export default function ResultsScreen() {
                   ? "Server not configured"
                   : error === "NOT_AUTHENTICATED"
                     ? "Sign-in required"
-                    : "Something went wrong"}
+                    : error === "ML_KIT_UNAVAILABLE"
+                      ? "On-device OCR unavailable"
+                      : "Something went wrong"}
           </Text>
           <Text
             style={{
@@ -257,7 +259,9 @@ export default function ResultsScreen() {
                   ? "This build needs EXPO_PUBLIC_API_BASE_URL pointing at the API proxy."
                   : error === "NOT_AUTHENTICATED"
                     ? "Sign in again so the API proxy can verify your account."
-                    : "Please try again"}
+                    : error === "ML_KIT_UNAVAILABLE"
+                      ? "This build has no on-device reader. Rebuild with the ML Kit module, or set EXPO_PUBLIC_OCR_PROVIDER=vision."
+                      : "Please try again"}
           </Text>
           <TouchableOpacity
             style={{

@@ -26,12 +26,17 @@ export interface FirebaseConfig {
   appId: string;
 }
 
+/** Which OCR engine the app should read images with. */
+export type OcrProviderPreference = "auto" | "mlkit" | "vision";
+
 export interface AppConfig {
   /** Base URL of the Cloudflare Worker. Null until the proxy is deployed. */
   apiBaseUrl: string | null;
   /** True when billable calls should go through the proxy instead of direct. */
   useApiProxy: boolean;
   firebase: FirebaseConfig;
+  /** Preferred OCR engine for this build. */
+  ocrProvider: OcrProviderPreference;
   flags: FeatureFlags;
 }
 
@@ -44,6 +49,7 @@ const RAW = {
   firebaseStorageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
   firebaseMessagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   firebaseAppId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  ocrProvider: process.env.EXPO_PUBLIC_OCR_PROVIDER,
   flagCheque: process.env.EXPO_PUBLIC_FLAG_CHEQUE,
   flagMrz: process.env.EXPO_PUBLIC_FLAG_MRZ,
   flagDiploma: process.env.EXPO_PUBLIC_FLAG_DIPLOMA,
@@ -62,6 +68,24 @@ function requireValue(name: string, value: string | undefined): string {
 function asFlag(value: string | undefined): boolean {
   if (!value) return false;
   return ["1", "true", "yes", "on"].includes(value.toLowerCase());
+}
+
+/** Only "mlkit" and "vision" are explicit; anything else means "auto". */
+export function parseOcrProviderPreference(
+  value: string | undefined,
+): OcrProviderPreference {
+  const normalized = value?.trim().toLowerCase();
+  return normalized === "mlkit" || normalized === "vision"
+    ? normalized
+    : "auto";
+}
+
+/**
+ * Preferred OCR engine for this build, read on its own so callers do not need
+ * the (Firebase-validating) `getAppConfig`.
+ */
+export function getOcrProviderPreference(): OcrProviderPreference {
+  return parseOcrProviderPreference(RAW.ocrProvider);
 }
 
 let cached: AppConfig | null = null;
@@ -88,6 +112,7 @@ export function getAppConfig(): AppConfig {
       ),
       appId: requireValue("EXPO_PUBLIC_FIREBASE_APP_ID", RAW.firebaseAppId),
     },
+    ocrProvider: parseOcrProviderPreference(RAW.ocrProvider),
     flags: {
       cheque: asFlag(RAW.flagCheque),
       mrz: asFlag(RAW.flagMrz),

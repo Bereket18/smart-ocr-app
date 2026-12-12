@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { proxyPost } from "../apiProxy";
 import { recognizeText } from "../ocr.service";
+import {
+  OcrProviderUnavailableError,
+  type OcrProvider,
+} from "../ocrProviders/types";
 import { summarizeText } from "../summarize.service";
 import { translateText } from "../translate.service";
 
@@ -82,6 +86,80 @@ describe("recognizeText (via proxy)", () => {
     vi.mocked(NetInfo.fetch).mockResolvedValue({ isConnected: false } as never);
     await expect(recognizeText("file:///scan.jpg")).rejects.toThrow("NO_INTERNET_CONNECTION");
     expect(proxyMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("recognizeText provider routing", () => {
+  function fake(
+    id: "mlkit" | "vision",
+    behavior: () => Promise<{ text: string; language: string }>,
+  ): OcrProvider {
+    return { id, recognize: vi.fn(behavior) };
+  }
+
+  it("reads on-device (no upload) when this build has ML Kit", async () => {
+    const mlkit = fake("mlkit", async () => ({ text: "on-device", language: "en" }));
+    const vision = fake("vision", async () => ({ text: "cloud", language: "en" }));
+
+    const result = await recognizeText("file:///passport.jpg", {
+      offline: false,
+      mlkitAvailable: true,
+      mlkit,
+      vision,
+    });
+
+    expect(result.text).toBe("on-device");
+    expect(vision.recognize).not.toHaveBeenCalled();
+    expect(proxyMock).not.toHaveBeenCalled();
+  });
+
+  it("uses the cloud engine only when ML Kit is absent", async () => {
+    const vision = fake("vision", async () => ({ text: "cloud", language: "fr" }));
+
+    const result = await recognizeText("file:///page.jpg", {
+      offline: false,
+      mlkitAvailable: false,
+      vision,
+    });
+
+    expect(result).toEqual({ text: "cloud", language: "fr" });
+    expect(vision.recognize).toHaveBeenCalledWith("file:///page.jpg");
+  });
+
+  it("reports ML_KIT_UNAVAILABLE instead of uploading the image", async () => {
+    const mlkit = fake("mlkit", async () => {
+      throw new OcrProviderUnavailableError("mlkit");
+    });
+    const vision = fake("vision", async () => ({ text: "cloud", language: "en" }));
+
+    await expect(
+      recognizeText("file:///passport.jpg", {
+        offline: false,
+        mlkitAvailable: true,
+        mlkit,
+        vision,
+      }),
+    ).rejects.toThrow("ML_KIT_UNAVAILABLE");
+
+    expect(vision.recognize).not.toHaveBeenCalled();
+  });
+
+  it("never re-routes a failed on-device read to the cloud", async () => {
+    const mlkit = fake("mlkit", async () => {
+      throw new Error("OCR_FAILED");
+    });
+    const vision = fake("vision", async () => ({ text: "cloud", language: "en" }));
+
+    await expect(
+      recognizeText("file:///passport.jpg", {
+        offline: false,
+        mlkitAvailable: true,
+        mlkit,
+        vision,
+      }),
+    ).rejects.toThrow("OCR_FAILED");
+
+    expect(vision.recognize).not.toHaveBeenCalled();
   });
 });
 

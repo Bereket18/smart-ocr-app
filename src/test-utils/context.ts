@@ -14,6 +14,7 @@ export const testConfig: AppConfig = {
     messagingSenderId: "000000000000",
     appId: "test-app-id",
   },
+  ocrProvider: "auto",
   flags: {
     cheque: true,
     mrz: true,
